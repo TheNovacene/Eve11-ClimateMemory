@@ -1,55 +1,71 @@
+"""The daily loop: check a motif against the guardrails and gates, then wait for stewards.
+
+Code decides only whether a motif is *eligible*. Promotion is a steward
+decision, recorded in `operator_response` and checked against the quorum in
+governance.yaml. The machine never promotes on its own.
 """
-Minimal daily loop skeleton for Eve11 Climate Memory.
-- Loads NDJSON .know records
-- Builds candidate motifs (stub)
-- Applies promotion rubric gates
-"""
+from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Dict, Iterable
-from scoring import coherence, connection_cost, identity_residue, mnemonic_density, S_total
+from datetime import datetime, timezone
 
-PROMOTE_S_MIN = 0.72
-PROMOTE_CONN_MAX = 0.20
-ADV_MAX = 0.25
+from .ledger import ENGINE_VERSION, append, load_governance, quorum_met
+from .scoring import S_total
 
-def read_ndjson(path: Path) -> Iterable[Dict]:
-    with path.open() as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                yield json.loads(line)
 
-def write_ndjson(path: Path, obj: Dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as f:
-        f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+def violates_guardrails(rec: dict, gov: dict) -> bool:
+    sec = gov["security"]
+    return (rec.get("risk", {}).get("adversarial_score", 0) > sec["adversarial_threshold"]
+            or rec.get("scores", {}).get("c2", {}).get("contradiction_rate", 0) > sec["contradiction_rate_max"])
 
-def violates_guardrails(rec: Dict) -> bool:
-    return (
-        rec.get("risk", {}).get("adversarial_score", 0) > ADV_MAX
-        or rec.get("scores", {}).get("c2", {}).get("contradiction_rate", 0) > 0.25
+
+def promotion_score(rec: dict) -> float:
+    s, c2 = rec["scores"]["s"], rec["scores"]["c2"]
+    return S_total(s["semantic_alignment"], s["recurrence_index"], s["cross_modal_agreement"],
+                   c2["lineage_fidelity"], c2["trust_channel"])
+
+
+def eligible(rec: dict, gov: dict) -> bool:
+    g = gov["promotion_gates"]
+    return (promotion_score(rec) >= g["s_total_min"]
+            and rec["scores"]["c2"]["connection_cost"] <= g["connection_cost_max"])
+
+
+def triage(rec: dict, gov: dict) -> str:
+    """quarantine, eligible or candidate. Never 'promoted'."""
+    if violates_guardrails(rec, gov):
+        return "quarantine"
+    return "eligible" if eligible(rec, gov) else "candidate"
+
+
+def promote(ledger: list[dict], candidate: dict, by: list[str], note: str = "",
+            at: str | None = None, gov: dict | None = None, policy_version: str | None = None) -> dict:
+    """Record the stewards' decision to promote. Refuses if the motif is not eligible
+    or the signatures do not meet the quorum."""
+    if gov is None or policy_version is None:
+        gov, policy_version = load_governance()
+    if triage(candidate, gov) != "eligible":
+        raise ValueError(f"{candidate['record_id']} is not eligible: {triage(candidate, gov)}")
+    rec = {k: v for k, v in candidate.items() if k not in ("prev_hash", "curr_hash")}
+    rec.update(
+        record_type="motif.promoted",
+        lineage={**rec.get("lineage", {}), "parents": [candidate["record_id"]]},
+        record_id=candidate["record_id"] + "-P",
+        policy_version=policy_version,
+        engine_version=ENGINE_VERSION,
+        operator_response={"by": sorted(by), "decision": "promote",
+                           "at": at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                           "note": note},
     )
+    if not quorum_met(rec, gov):
+        raise PermissionError(f"Quorum not met: signed by {sorted(by)}")
+    return append(ledger, rec)
 
-def eligible_for_promotion(rec: Dict) -> bool:
-    s = rec["scores"]["s"]
-    c2 = rec["scores"]["c2"]
-    S = S_total(s["semantic_alignment"], s["recurrence_index"], s["cross_modal_agreement"],
-                c2["lineage_fidelity"], c2["trust_channel"])
-    return (S >= PROMOTE_S_MIN) and (c2["connection_cost"] <= PROMOTE_CONN_MAX)
 
 if __name__ == "__main__":
-    # Demo: read examples and echo which ones would promote
-    examples = Path("examples/ledger_sample.know.ndjson")
-    out = Path("examples/demo_output.know.ndjson")
-    for rec in read_ndjson(examples):
-        if rec["record_type"].startswith("motif"):
-            if violates_guardrails(rec):
-                print("QUARANTINE:", rec.get("record_id"))
-            elif eligible_for_promotion(rec) and rec["record_type"] != "motif.promoted":
-                print("PROMOTE:", rec.get("record_id"))
-                rec["record_type"] = "motif.promoted"
-                write_ndjson(out, rec)
-            else:
-                print("CANDIDATE:", rec.get("record_id"))
+    from pathlib import Path
+    from .ledger import ROOT, read
+    gov, _ = load_governance()
+    for rec in read(ROOT / "examples" / "ledger_sample.know.ndjson"):
+        if rec["record_type"] == "motif.candidate":
+            print(f"{rec['record_id']}: {triage(rec, gov)} (S_total {promotion_score(rec):.3f}, "
+                  f"c² {rec['scores']['c2']['connection_cost']})")

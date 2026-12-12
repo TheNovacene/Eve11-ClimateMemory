@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TheNovacene/Eve11-ClimateMemory/schema/schema_v0.4.json",
+  "title": "Eve11 Climate Memory .know record, v0.4",
+  "description": "One line of a .know ledger. v0.4 adds the audit fields (policy_version, engine_version, model_version, operator_response) and makes prev_hash and curr_hash real sha256 values. Scores are computed from their parts by pipeline/scoring.py, never typed in.",
+  "type": "object",
+  "required": ["version", "record_type", "bioregion", "place_id", "timestamp_utc", "sources", "signal", "governance", "record_id", "policy_version", "engine_version", "model_version", "operator_response", "prev_hash", "curr_hash"],
+  "additionalProperties": false,
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "time": {"type": "string", "format": "date-time"}
+  },
+  "properties": {
+    "version": {"const": "0.4"},
+    "record_type": {"enum": ["ingest.event", "motif.candidate", "motif.promoted", "motif.archived", "quarantine.flag", "redaction.notice"]},
+    "bioregion": {"type": "string"},
+    "place_id": {"type": "string"},
+    "timestamp_utc": {"$ref": "#/$defs/time"},
+    "window": {"type": "object", "properties": {"start": {"$ref": "#/$defs/time"}, "end": {"$ref": "#/$defs/time"}}},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source_id"],
+        "properties": {
+          "source_id": {"type": "string"},
+          "modality": {"enum": ["sensor", "satellite", "note", "ritual", "model"]},
+          "uri": {"type": ["string", "null"]},
+          "licence": {"type": "string"},
+          "provenance_sig": {"description": "sha256 of the source bytes as ingested. For a note, the only trace of its words in the ledger. Null only in records flagged ILLUSTRATIVE.", "oneOf": [{"$ref": "#/$defs/hash"}, {"type": "null"}]},
+          "consent": {
+            "type": "object",
+            "required": ["owner", "scope"],
+            "properties": {
+              "owner": {"type": "string"},
+              "scope": {"enum": ["public", "community", "private"]},
+              "care": {"type": "array", "items": {"enum": ["CollectiveBenefit", "AuthorityToControl", "Responsibility", "Ethics"]}},
+              "expires": {"oneOf": [{"$ref": "#/$defs/time"}, {"type": "null"}]}
+            }
+          }
+        }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": ["summary"],
+      "properties": {
+        "features": {"type": "object"},
+        "glyphons": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string", "description": "Derived signal in the field's voice ('the field remembers'). Never a copy of a person's note."},
+        "model_reading": {"type": "object", "description": "Content-free summary from pipeline/field_notes.py: counts and derived parts, no quotes."}
+      }
+    },
+    "scores": {
+      "type": "object",
+      "required": ["E", "s", "c2", "I", "MD"],
+      "properties": {
+        "E": {"type": "object", "required": ["kwh", "tokens", "curator_hours"], "properties": {"kwh": {"type": "number", "minimum": 0}, "tokens": {"type": "integer", "minimum": 0}, "curator_hours": {"type": "number", "minimum": 0}}},
+        "s": {"type": "object", "required": ["semantic_alignment", "recurrence_index", "cross_modal_agreement", "coherence"], "properties": {"semantic_alignment": {"$ref": "#/$defs/unit"}, "recurrence_index": {"$ref": "#/$defs/unit"}, "cross_modal_agreement": {"$ref": "#/$defs/unit"}, "coherence": {"$ref": "#/$defs/unit"}}},
+        "c2": {"type": "object", "description": "Relational impedance. Lower is better.", "required": ["lineage_fidelity", "trust_channel", "contradiction_rate", "connection_cost"], "properties": {"lineage_fidelity": {"$ref": "#/$defs/unit"}, "trust_channel": {"$ref": "#/$defs/unit"}, "contradiction_rate": {"$ref": "#/$defs/unit"}, "connection_cost": {"type": "number", "minimum": 0.05, "maximum": 1}}},
+        "I": {"type": "number", "minimum": 0, "description": "Not capped."},
+        "MD": {"type": "number", "minimum": 0}
+      }
+    },
+    "lineage": {"type": "object", "properties": {"parents": {"type": "array"}, "siblings": {"type": "array"}, "children": {"type": "array"}}},
+    "governance": {
+      "type": "object",
+      "required": ["dao_cell", "ssnz", "flags"],
+      "properties": {"dao_cell": {"type": "string"}, "stewards": {"type": "array"}, "ssnz": {"type": "boolean"}, "flags": {"type": "array", "items": {"type": "string"}}}
+    },
+    "risk": {"type": "object", "properties": {"adversarial_score": {"$ref": "#/$defs/unit"}, "privacy_risk": {"enum": ["low", "med", "high"]}, "misuse_notes": {"type": ["string", "null"]}}},
+    "record_id": {"type": "string"},
+    "policy_version": {"$ref": "#/$defs/hash", "description": "sha256 of governance/governance.yaml when the record was made."},
+    "engine_version": {"type": "string"},
+    "model_version": {"type": ["string", "null"], "description": "The model that contributed to this record, or null."},
+    "operator_response": {
+      "description": "Who decided what. Null for records no person has acted on.",
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "required": ["by", "decision", "at"], "properties": {"by": {"type": "array", "items": {"type": "string"}}, "decision": {"enum": ["promote", "hold", "archive", "redact"]}, "at": {"$ref": "#/$defs/time"}, "note": {"type": "string"}}}
+      ]
+    },
+    "prev_hash": {"$ref": "#/$defs/hash"},
+    "curr_hash": {"$ref": "#/$defs/hash"},
+    "notes": {"type": "string"}
+  }
+}
