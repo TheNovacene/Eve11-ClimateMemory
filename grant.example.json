@@ -1,0 +1,7 @@
+{
+  "custodian": "the author of the field note",
+  "reader": "claude-opus-5-5",
+  "purpose": "check field notes against sensor statements for the ClimateMemory test set",
+  "action": "model.submit",
+  "expires": "2026-12-31T23:59:00Z"
+}

@@ -205,3 +205,8 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Model readings quote field notes: they stay with the custodian
+reading*.json
+grant.json
+examples/demo_output.know.ndjson

@@ -7,7 +7,7 @@ Thank you for your interest in stewarding **photosynthetic intelligence**.
 1. **Fork** the repository.  
 2. Create a branch: `feature/<short-name>`.  
 3. Add or modify `.know` examples, schemas, or pipelines.  
-4. Follow the **promotion rubric v0.3** and maintain ethical containment.  
+4. Follow the promotion gates and quorum in `governance/governance.yaml` and maintain ethical containment. Mark any made-up record `ILLUSTRATIVE`.  
 5. Submit a Pull Request describing:
    - Purpose and scope  
    - Consent / provenance of any new data  
@@ -24,7 +24,8 @@ Pull requests are reviewed by **EveDAO stewards**.
 Decisions are based on coherence, ethics, and mnemonic gain—not speed.
 
 ## ⚙️ Local testing
-You can validate your `.know` files using:
+You can verify a `.know` ledger and run the tests with:
 ```bash
-python pipeline/scoring.py
-python pipeline/digest.py
+python -m pipeline.ledger path/to/ledger.know.ndjson
+python -m pytest -q
+```

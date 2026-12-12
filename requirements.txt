@@ -1,0 +1,10 @@
+# Core: the ledger, scoring, pipeline and digest
+pyyaml>=6
+
+# Optional: the sealed field-note reading (pipeline/field_notes.py)
+pydantic>=2
+anthropic==2.20.0
+
+# Tests
+pytest
+jsonschema>=4

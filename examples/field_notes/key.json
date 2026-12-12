@@ -1,0 +1,9 @@
+{
+  "_about": "Expected verdicts, written with the notes and fixed before any model reading. The notes are synthetic test material, not observations.",
+  "n1": {"S1": "supports", "S2": "supports", "S3": "supports"},
+  "n2": {"S1": "supports", "S2": "supports", "S3": "supports"},
+  "n3": {"S1": "contradicts", "S2": "contradicts", "S3": "silent"},
+  "n4": {"S1": "silent", "S2": "silent", "S3": "silent"},
+  "n5": {"S1": "supports", "S2": "silent", "S3": "contradicts"},
+  "n6": {"S1": "supports", "S2": "supports", "S3": "silent"}
+}

@@ -1,4 +1,7 @@
-version: 0.3
+# Governance for Eve11 Climate Memory.
+# The sha256 of this file is written into every ledger record as policy_version,
+# so any change to these rules is visible in the records made under them.
+version: 0.4
 dao_cell: EveDAO-Wessex-01
 
 steward_roles:
@@ -7,9 +10,16 @@ steward_roles:
   - Story
   - Ritual
 
+# Who must sign before a motif is promoted. Code checks eligibility; only
+# stewards promote. A motif is high-impact when it names impact markers.
 promotion_quorum:
-  standard: ["Data", "Ecology"]           # 2 of 2
-  high_impact: ["Data", "Ecology", "Story", "Ritual"]  # 3 of 4 or all 4
+  standard: ["Data", "Ecology"]                        # both must sign
+  high_impact: ["Data", "Ecology", "Story", "Ritual"]  # all four must sign
+
+# The two gates a motif must pass before stewards are asked to sign.
+promotion_gates:
+  s_total_min: 0.72
+  connection_cost_max: 0.20
 
 care_principles_required:
   - CollectiveBenefit
@@ -30,6 +40,11 @@ redaction_policy:
 security:
   adversarial_threshold: 0.25
   contradiction_rate_max: 0.25
+
+# Field notes are sealed by default. A model may read one only under a
+# current grant from its custodian, and only notes whose consent scope allows it.
+model_reading:
+  allowed_scopes: ["public", "community"]
 
 licensing:
   content: "CC BY-NC-SA 4.0"
